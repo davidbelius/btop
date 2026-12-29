@@ -1242,7 +1242,7 @@ namespace Menu {
 
 		if (redraw) {
 			y = Term::height/2 - 10;
-			bg = Draw::banner_gen(y, 0, true);
+			bg = y > 0 ? Draw::banner_gen(y, 0, true) : Fx::reset;
 			if (not tty_mode) {
 				colors_selected = {
 					Theme::hex_to_color(Global::Banner_src.at(0).at(0)),
@@ -1293,7 +1293,7 @@ namespace Menu {
 		if (retval == Changed) {
 			auto& out = Global::overlay;
 			out = bg + Fx::reset + Fx::b;
-			auto cy = y + 7;
+			auto cy = y > 0 ? y + 7 : (Term::height - 9) / 2 + 1;
 			for (const auto& i : iota(0, 3)) {
 				if (tty_mode) out += (i == selected ? Theme::c("hi_fg") : Theme::c("main_fg"));
 				const auto& menu = (not tty_mode and i == selected ? menu_selected[i] : menu_normal[i]);
@@ -1767,7 +1767,7 @@ static int optionsMenu(const string& key) {
 		if (redraw) {
 			y = max(1, Term::height/2 - 4 - (int)(help_text.size() / 2));
 			x = Term::width/2 - 39;
-			height = min(Term::height - 6, (int)help_text.size() + 3);
+			height = min(Term::height - 7, (int)help_text.size() + 3);
 			pages = ceil((double)help_text.size() / (height - 3));
 			page = 0;
 			bg = Draw::banner_gen(y, 0, true);
@@ -1933,9 +1933,10 @@ static int optionsMenu(const string& key) {
 		if (currentMenu < 0 or not menuMask.test(currentMenu)) {
 			Menu::active = true;
 			redraw = true;
-			if (((menuMask.test(Main) or menuMask.test(Options) or menuMask.test(Help) or menuMask.test(SignalChoose))
-			and (Term::width < 80 or Term::height < 24))
-			or (Term::width < 50 or Term::height < 20)) {
+			const bool basic_menu = menuMask.test(Main) or menuMask.test(Options) or menuMask.test(Help);
+			if ((basic_menu and (Term::width < 80 or Term::height < 16))
+				or (menuMask.test(SignalChoose) and (Term::width < 80 or Term::height < 24))
+				or (not basic_menu and (Term::width < 50 or Term::height < 20))) {
 				menuMask.reset();
 				menuMask.set(SizeError);
 			}
