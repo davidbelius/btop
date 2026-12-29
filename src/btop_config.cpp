@@ -196,6 +196,10 @@ namespace Config {
 
 		{"background_update", 	"#* Update main ui in background when menus are showing, set this to false if the menus is flickering too much for comfort."},
 
+		{"file_panel_path",		"#* Read this text file on each update. An empty path disables the bottom panel."},
+		{"file_panel_title",	"#* Title of the file panel."},
+		{"file_panel_rows",		"#* Number of text rows (1-50). The panel hides when there is insufficient space."},
+
 		{"custom_cpu_name", 	"#* Custom cpu model name, empty string to disable."},
 
 		{"disks_filter", 		"#* Optional filter for shown disks, should be full path of a mountpoint, separate multiple values with whitespace \" \".\n"
@@ -295,6 +299,8 @@ namespace Config {
 		{"freq_mode", "first"},
 	#endif
 		{"clock_format", "%X"},
+		{"file_panel_path", ""},
+		{"file_panel_title", "file"},
 		{"custom_cpu_name", ""},
 		{"disks_filter", ""},
 		{"disks_order", ""},
@@ -387,6 +393,7 @@ namespace Config {
 
 	std::unordered_map<std::string_view, int> ints = {
 		{"update_ms", 2000},
+		{"file_panel_rows", 4},
 		{"net_download", 100},
 		{"net_upload", 100},
 		{"proc_tree_auto_collapse", 0},
@@ -583,6 +590,9 @@ namespace Config {
 
 		else if (name == "update_ms" and i_value > ONE_DAY_MILLIS)
 			validError = fmt::format("Config value update_ms set too high (>{}).", ONE_DAY_MILLIS);
+
+		else if (name == "file_panel_rows" and (i_value < 1 or i_value > 50))
+			validError = "File panel rows must be between 1 and 50.";
 
 		else if (name == "proc_tree_auto_collapse" and i_value < 0)
 			validError = "Config value proc_tree_auto_collapse must be >= 0.";

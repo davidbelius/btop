@@ -63,6 +63,7 @@ tab-size = 4
 #include "btop_cli.hpp"
 #include "btop_config.hpp"
 #include "btop_draw.hpp"
+#include "btop_file_panel.hpp"
 #include "btop_input.hpp"
 #include "btop_log.hpp"
 #include "btop_menu.hpp"
@@ -643,6 +644,7 @@ namespace Runner {
 					}
 				}
 
+				if (not pause_output) output += FilePanel::draw(not conf.no_update);
 			}
 			catch (const std::exception& e) {
 				Global::exit_error_msg = fmt::format("Exception in runner thread -> {}", e.what());
