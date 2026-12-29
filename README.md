@@ -1320,6 +1320,21 @@ If you want to disable building tests, pass `-DBUILD_TESTING=OFF` to the configu
 	sudo snap connect btop-desktop:removable-media
 	```
 
+## Compact layout
+
+Below 24 available rows, btop automatically rearranges the CPU, memory, network and
+process boxes when the terminal is wide enough. Allow 24 rows above any file panel to
+restore the usual layout. No configuration change is needed.
+
+| Terminal size (columns × rows) | Layout |
+| --- | --- |
+| 116–139 × 18–23 | CPU above memory and network side by side, processes alongside |
+| 140+ × 16–23 | Full-height CPU and process columns, memory above network in the middle |
+
+These minimums assume the four standard boxes. Inline GPU statistics may
+need extra rows. Dedicated GPU boxes keep the standard layout. The main,
+Options and Help menus fit in 16 rows. The signal picker still needs 24.
+
 ## Configurability
 
 All options changeable from within UI.

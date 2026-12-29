@@ -333,7 +333,7 @@ namespace Draw {
 
 	bool update_clock(bool force) {
 		const auto& clock_format = Config::getS("clock_format");
-		if (not Cpu::shown or clock_format.empty()) {
+		if (not Cpu::shown or clock_format.empty() or (Cpu::width < 68 and Cpu::width < Term::width)) {
 			if (clock_format.empty() and not Global::clock.empty()) Global::clock.clear();
 			return false;
 		}
@@ -380,7 +380,7 @@ namespace Draw {
 
 		}
 
-		clock_str = uresize(clock_str, std::max(10, width - 66 - (Term::width >= 100 and Config::getB("show_battery") and Cpu::has_battery ? 22 : 0)));
+		clock_str = uresize(clock_str, std::max(10, width - 66 - (width >= 100 and Config::getB("show_battery") and Cpu::has_battery ? 22 : 0)));
 		out.clear();
 
 		if (clock_str.size() != clock_len) {
@@ -644,7 +644,7 @@ namespace Cpu {
 			}
 
 			//? Graphs & meters
-			const int graph_default_width = x + width - b_width - 3;
+			const int graph_default_width = width - b_width - 2;
 
 			auto init_graphs = [&](vector<Draw::Graph>& graphs, const int graph_height, int& graph_width, const string& graph_field, bool invert) {
 			#ifdef GPU_SUPPORT
@@ -764,7 +764,7 @@ namespace Cpu {
 		}
 
 		//? Draw battery if enabled and present
-		if (Config::getB("show_battery") and has_battery) {
+		if (Config::getB("show_battery") and has_battery and (width == Term::width or width >= 120)) {
 			static int old_percent{};   // defaults to = 0
 			static long old_seconds{};  // defaults to = 0
 			static float old_watts{};	// defaults to = 0
@@ -788,8 +788,8 @@ namespace Cpu {
 				const string str_percent = to_string(percent) + '%';
 				const string str_watts = (watts != -1 and Config::getB("show_battery_watts") ? fmt::format("{:.2f}", watts) + 'W' : "");
 				const auto& bat_symbol = bat_symbols.at((bat_symbols.contains(status) ? status : "unknown"));
-				const int current_len = (Term::width >= 100 ? 11 : 0) + str_time.size() + str_percent.size() + str_watts.size() + to_string(Config::getI("update_ms")).size();
-				const int current_pos = Term::width - current_len - 17;
+				const int current_len = (width >= 100 ? 11 : 0) + str_time.size() + str_percent.size() + str_watts.size() + to_string(Config::getI("update_ms")).size();
+				const int current_pos = x + width - current_len - 18;
 
 				if ((bat_pos != current_pos or bat_len != current_len) and bat_pos > 0 and not redraw)
 					out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
@@ -797,12 +797,12 @@ namespace Cpu {
 				bat_len = current_len;
 
 				out += Mv::to(y, bat_pos) + title_left + Theme::c("title") + Fx::b + "BAT" + bat_symbol + ' ' + str_percent
-					+ (Term::width >= 100 ? Fx::ub + ' ' + bat_meter(percent) + Fx::b : "")
+					+ (width >= 100 ? Fx::ub + ' ' + bat_meter(percent) + Fx::b : "")
 					+ (not str_time.empty() ? ' ' + Theme::c("title") + str_time : "") + (not str_watts.empty() ? " " + Theme::c("title") + Fx::b + str_watts : "") + Fx::ub + title_right;
 			}
 		}
 		else if (bat_pos > 0) {
-			out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
+			if (not redraw) out += Mv::to(y, bat_pos) + Fx::ub + Theme::c("cpu_box") + Symbols::h_line * (bat_len + 4);
 			bat_pos = bat_len = 0;
 		}
 
@@ -2391,6 +2391,7 @@ namespace Draw {
 		auto cpu_bottom = Config::getB("cpu_bottom");
 		auto mem_below_net = Config::getB("mem_below_net");
 		auto proc_left = Config::getB("proc_left");
+		const auto compact = Term::compact_layout(boxes, Term::width, available_height);
 
 		Cpu::box.clear();
 
@@ -2466,6 +2467,8 @@ namespace Draw {
 		#endif
 			x = 1;
 			y = cpu_bottom ? available_height - height + 1 : 1;
+
+			if (compact) compact.cpu.apply(x, y, width, height);
 
 		#ifdef GPU_SUPPORT
 			b_columns = max(2, (int)ceil((double)(Shared::coreCount + 1) / (height - gpus_extra_height - 5)));
@@ -2645,6 +2648,8 @@ namespace Draw {
 				y = cpu_bottom ? 1 : Cpu::height + 1;
 		#endif
 
+			if (compact) compact.mem.apply(x, y, width, height);
+
 			if (show_disks) {
 				mem_width = ceil((double)(width - 3) / 2);
 				mem_width += mem_width % 2;
@@ -2707,6 +2712,8 @@ namespace Draw {
 			else
 				y = available_height - height + 1 - (cpu_bottom ? Cpu::height : 0);
 
+			if (compact) compact.net.apply(x, y, width, height);
+
 			b_width = (width > 45) ? 27 : 19;
 			b_height = (height > 10) ? 9 : height - 2;
 			b_x = x + width - b_width - 1;
@@ -2737,6 +2744,8 @@ namespace Draw {
 		#else
 			y = (cpu_bottom and Cpu::shown) ? 1 : Cpu::height + 1;
 		#endif
+			if (compact) compact.proc.apply(x, y, width, height);
+
 			select_max = height - 3;
 			box = createBox(x, y, width, height, Theme::c("proc_box"), true, "proc", "", 4);
 		}

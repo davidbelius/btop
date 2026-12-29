@@ -109,6 +109,11 @@ namespace FilePanel {
 		path = Config::getS("file_panel_path");
 		title = Config::getS("file_panel_title");
 		rows = Config::getI("file_panel_rows");
+		// A wide terminal may fit the file panel by rearranging the other boxes.
+		if (not path.empty()) {
+			const auto layout = Term::compact_layout(Config::getS("shown_boxes"), Term::width, height - rows - 2);
+			if (layout) minimum = layout.min_height;
+		}
 		if (path.empty() or minimum == 0 or height - minimum < rows + 2) {
 			rows = 0;
 			return height;

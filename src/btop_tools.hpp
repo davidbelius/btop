@@ -149,6 +149,22 @@ namespace Term {
 	//* Returns true if terminal has been resized and updates width and height
 	bool refresh(bool only_check=false);
 
+	struct CompactLayout {
+		struct Box {
+			int x, y, width, height;
+			void apply(int& col, int& row, int& w, int& h) const {
+				col = x;
+				row = y;
+				w = width;
+				h = height;
+			}
+		};
+		Box cpu{}, mem{}, net{}, proc{};
+		int min_width{}, min_height{};
+		explicit operator bool() const { return min_width != 0; }
+	};
+	CompactLayout compact_layout(const string& boxes, int cols, int rows);
+
 	//* Returns an array with the lowest possible width, height with current box config
 	auto get_min_size(const string& boxes) -> array<int, 2>;
 

@@ -174,3 +174,52 @@ INSTANTIATE_TEST_SUITE_P(
 		FloatingHumanizerTest,
 		testing::ValuesIn(humanizer_rounding_cases)
 );
+
+TEST(tools, compact_layout_bounds) {
+	const std::string boxes = "cpu mem net proc";
+	EXPECT_FALSE(Term::compact_layout(boxes, 115, 23));
+	EXPECT_FALSE(Term::compact_layout(boxes, 160, 24));
+	EXPECT_FALSE(Term::compact_layout(boxes + " gpu0", 160, 18));
+	EXPECT_FALSE(Term::compact_layout("cpu mem net", 160, 18));
+	EXPECT_EQ(Term::compact_layout(boxes, 116, 17).min_height, 18);
+	EXPECT_EQ(Term::compact_layout(boxes, 140, 15).min_height, 16);
+}
+
+TEST(tools, compact_layout_tiles_terminal) {
+	const bool left = Config::getB("proc_left");
+	const bool bottom = Config::getB("cpu_bottom");
+	const bool below = Config::getB("mem_below_net");
+	for (int flags = 0; flags < 8; ++flags) {
+		Config::set("proc_left", bool(flags & 1));
+		Config::set("cpu_bottom", bool(flags & 2));
+		Config::set("mem_below_net", bool(flags & 4));
+		for (int cols : {116, 129, 139, 140, 161, 220}) {
+			for (int rows = cols < 140 ? 18 : 16; rows < 24; ++rows) {
+				const auto layout = Term::compact_layout("cpu mem net proc", cols, rows);
+				EXPECT_TRUE(layout);
+				EXPECT_EQ(layout.proc.x == 1, bool(flags & 1));
+				const std::array rects{layout.cpu, layout.mem, layout.net, layout.proc};
+				int area = 0;
+				for (size_t i = 0; i < rects.size(); ++i) {
+					const auto& a = rects[i];
+					EXPECT_GE(a.width, (std::array{60, 36, 36, 44})[i]);
+					EXPECT_GE(a.height, (std::array{8, 10, 6, 16})[i]);
+					EXPECT_GE(a.x, 1);
+					EXPECT_GE(a.y, 1);
+					EXPECT_LE(a.x + a.width - 1, cols);
+					EXPECT_LE(a.y + a.height - 1, rows);
+					area += a.width * a.height;
+					for (size_t j = 0; j < i; ++j) {
+						const auto& b = rects[j];
+						EXPECT_TRUE(a.x + a.width <= b.x or b.x + b.width <= a.x
+							or a.y + a.height <= b.y or b.y + b.height <= a.y);
+					}
+				}
+				EXPECT_EQ(area, cols * rows);
+			}
+		}
+	}
+	Config::set("proc_left", left);
+	Config::set("cpu_bottom", bottom);
+	Config::set("mem_below_net", below);
+}
