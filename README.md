@@ -1325,6 +1325,31 @@ If you want to disable building tests, pass `-DBUILD_TESTING=OFF` to the configu
 All options changeable from within UI.
 Config and log files stored in `$XDG_CONFIG_HOME/btop` or `$HOME/.config/btop` folder
 
+#### File panel
+
+Use **Options → General** or set these values in `btop.conf` to display a
+plain-text snapshot below the standard boxes. For example, on Linux:
+
+```toml
+file_panel_path = "/proc/loadavg"
+file_panel_title = "Load average"
+file_panel_rows = 1
+```
+
+An empty path (the default) disables the panel. Choose 1–50 content rows
+(default 4). The panel needs two additional border rows and automatically
+hides if the other boxes need the space. Paths are literal, with no shell
+expansion. The panel is disabled for setuid execution and Linux secure execution.
+
+btop reopens the path on each normal update and reads up to 64 KiB without
+seeking or checking file size. It clips lines to fit and treats control
+characters as spaces. A slow read can finish on a later update. Missing files
+are retried automatically. For an external monitor, have the producer write
+a complete snapshot to a temporary file and rename it over the configured
+path. This lets multiple readers see consistent data. Pipes are best-effort
+snapshots: bytes are consumed by a single reader, and the reader closes
+between updates. btop never executes a command.
+
 #### btop.conf: (auto generated if not found)
 
 ```toml

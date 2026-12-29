@@ -358,6 +358,16 @@ namespace Menu {
 				"\"%H\" = 24h hour, \"%I\" = 12h hour",
 				"\"%M\" = minute, \"%S\" = second",
 				"\"%d\" = day, \"%m\" = month, \"%y\" = year"},
+			{"file_panel_path",
+				"Display a text file below the other boxes.",
+				"Enter a path, or clear it to disable.",
+				"Reads up to 64 KiB per update.",
+				"No commands or shell expansion."},
+			{"file_panel_title",
+				"Heading for the file panel."},
+			{"file_panel_rows",
+				"Number of text rows to show (1-50).",
+				"The panel hides if it does not fit."},
 			{"base_10_sizes",
 				"Use base 10 for bits and bytes sizes.",
 				"",
@@ -1418,7 +1428,7 @@ static int optionsMenu(const string& key) {
 				const auto& option = categories[selected_cat][item_height * page + selected][0];
 				if (selPred.test(isString) and Config::stringValid(option, editor.text)) {
 					Config::set(option, editor.text);
-					if (option == "custom_cpu_name" or option.starts_with("custom_gpu_name"))
+					if (option.starts_with("file_panel_") or option == "custom_cpu_name" or option.starts_with("custom_gpu_name"))
 						screen_redraw = true;
 					else if (is_in(option, "shown_boxes", "presets")) {
 						screen_redraw = true;
@@ -1436,6 +1446,7 @@ static int optionsMenu(const string& key) {
 				}
 				else if (selPred.test(isInt) and Config::intValid(option, editor.text)) {
 					Config::set(option, stoi(editor.text));
+					if (option == "file_panel_rows") screen_redraw = true;
 				}
 				else
 					warnings = Config::validError;
@@ -1519,8 +1530,10 @@ static int optionsMenu(const string& key) {
 				if (key == "right" or (vim_keys and key == "l")) value += mod;
 				else value -= mod;
 
-				if (Config::intValid(option, to_string(value)))
+				if (Config::intValid(option, to_string(value))) {
 					Config::set(option, static_cast<int>(value));
+					if (option == "file_panel_rows") screen_redraw = true;
+				}
 				else {
 					warnings = Config::validError;
 				}
