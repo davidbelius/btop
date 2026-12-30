@@ -1934,7 +1934,7 @@ static int optionsMenu(const string& key) {
 			Menu::active = true;
 			redraw = true;
 			const bool basic_menu = menuMask.test(Main) or menuMask.test(Options) or menuMask.test(Help);
-			if ((basic_menu and (Term::width < 80 or Term::height < 16))
+			if ((basic_menu and (Term::width < 80 or Term::height < 13))
 				or (menuMask.test(SignalChoose) and (Term::width < 80 or Term::height < 24))
 				or (not basic_menu and (Term::width < 50 or Term::height < 20))) {
 				menuMask.reset();

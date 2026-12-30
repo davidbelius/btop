@@ -135,7 +135,10 @@ namespace Term {
 	#ifdef GPU_SUPPORT
 		if (Config::getS("show_gpu_info") != "Off") cpu_rows += Gpu::count;
 	#endif
-		result.min_height = max(Proc::min_height, cpu_rows);
+		// Process details use eight rows. Keep room for the headers, banner
+		// and at least one selectable process. Memory needs five inner rows.
+		constexpr int process_rows = 13, memory_rows = 7;
+		result.min_height = max(process_rows, cpu_rows);
 		const int extra = cols - required;
 		const int proc_width = Proc::min_width + extra / 2;
 		const int left = Config::getB("proc_left") ? proc_width + 1 : 1;
@@ -144,10 +147,10 @@ namespace Term {
 
 		if (stack) {
 			// CPU across the two smaller boxes, processes alongside.
-			const int lower = max(mem ? Mem::min_height : 0, net ? Net::min_height : 0);
+			const int lower = mem ? std::clamp(rows - cpu_rows, memory_rows, Mem::min_height) : Net::min_height;
 			const bool bottom = Config::getB("cpu_bottom");
 			const int y = bottom ? 1 : rows - lower + 1;
-			result.min_height = max(Proc::min_height, cpu_rows + lower);
+			result.min_height = max(process_rows, cpu_rows + (mem ? memory_rows : Net::min_height));
 			result.cpu = {left, bottom ? lower + 1 : 1, span, rows - lower};
 			const int split = mem and net ? (span + 1) / 2 : (mem ? span : 0);
 			result.mem = {left, y, split, lower};
@@ -158,7 +161,7 @@ namespace Term {
 			const int w = side ? side + extra / 4 : 0;
 			const int x = left == 1 ? span - w + 1 : left;
 			result.cpu = {left == 1 ? 1 : left + w, 1, span - w, rows};
-			const int split = mem and net ? max(Mem::min_height, rows * 3 / 5) : (mem ? rows : 0);
+			const int split = mem and net ? std::min(rows - Net::min_height, max(Mem::min_height, rows * 3 / 5)) : (mem ? rows : 0);
 			const bool below = Config::getB("mem_below_net");
 			result.mem = {x, below ? rows - split + 1 : 1, w, split};
 			result.net = {x, below ? 1 : split + 1, w, rows - split};

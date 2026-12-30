@@ -181,8 +181,8 @@ TEST(tools, compact_layout_bounds) {
 	EXPECT_FALSE(Term::compact_layout(boxes, 160, 24));
 	EXPECT_FALSE(Term::compact_layout(boxes + " gpu0", 160, 18));
 	EXPECT_FALSE(Term::compact_layout("cpu mem net", 160, 18));
-	EXPECT_EQ(Term::compact_layout(boxes, 116, 17).min_height, 18);
-	EXPECT_EQ(Term::compact_layout(boxes, 140, 15).min_height, 16);
+	EXPECT_EQ(Term::compact_layout(boxes, 116, 14).min_height, 15);
+	EXPECT_EQ(Term::compact_layout(boxes, 140, 12).min_height, 13);
 }
 
 TEST(tools, compact_layout_tiles_terminal) {
@@ -194,7 +194,7 @@ TEST(tools, compact_layout_tiles_terminal) {
 		Config::set("cpu_bottom", bool(flags & 2));
 		Config::set("mem_below_net", bool(flags & 4));
 		for (int cols : {116, 129, 139, 140, 161, 220}) {
-			for (int rows = cols < 140 ? 18 : 16; rows < 24; ++rows) {
+			for (int rows = cols < 140 ? 15 : 13; rows < 24; ++rows) {
 				const auto layout = Term::compact_layout("cpu mem net proc", cols, rows);
 				EXPECT_TRUE(layout);
 				EXPECT_EQ(layout.proc.x == 1, bool(flags & 1));
@@ -203,7 +203,7 @@ TEST(tools, compact_layout_tiles_terminal) {
 				for (size_t i = 0; i < rects.size(); ++i) {
 					const auto& a = rects[i];
 					EXPECT_GE(a.width, (std::array{60, 36, 36, 44})[i]);
-					EXPECT_GE(a.height, (std::array{8, 10, 6, 16})[i]);
+					EXPECT_GE(a.height, (std::array{8, 7, 6, 13})[i]);
 					EXPECT_GE(a.x, 1);
 					EXPECT_GE(a.y, 1);
 					EXPECT_LE(a.x + a.width - 1, cols);

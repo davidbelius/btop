@@ -1248,6 +1248,22 @@ namespace Mem {
 		auto& graph_symbol = (tty_mode ? "tty" : Config::getS("graph_symbol_mem"));
 		auto& graph_bg = Symbols::graph_symbols.at((graph_symbol == "default" ? Config::getS("graph_symbol") + "_up" : graph_symbol + "_up")).at(6);
 		auto totalMem = Mem::get_totalMem();
+
+		// Budget complete disk entries before drawing. Keep the configured
+		// order intact so /boot returns automatically when the window grows.
+		int visible_disks = mem.disks.size();
+		int visible_ios = disk_ios;
+		bool hide_boot = false;
+		if (show_disks and mem.disks.contains("/boot")) {
+			const bool boot_io = not mem.disks.at("/boot").io_read.empty();
+			const int needed = io_mode ? visible_ios * (io_graph_combined ? 3 : 4)
+				: visible_disks * 2 + (show_io_stat ? visible_ios : 0);
+			if (needed > height - 2 and (io_mode ? boot_io and visible_ios > 1 : visible_disks > 1)) {
+				hide_boot = true;
+				--visible_disks;
+				if (boot_io) --visible_ios;
+			}
+		}
 		string out;
 		out.reserve(height * width);
 
@@ -1283,7 +1299,7 @@ namespace Mem {
 					std::unordered_map<string, int> custom_speeds;
 					int half_height = 0;
 					if (io_mode) {
-						disks_io_h = max((int)floor((double)(height - 2 - (disk_ios * 2)) / max(1, disk_ios)), (io_graph_combined ? 1 : 2));
+						disks_io_h = max((int)floor((double)(height - 2 - (visible_ios * 2)) / max(1, visible_ios)), (io_graph_combined ? 1 : 2));
 						half_height = ceil((double)disks_io_h / 2);
 
 						if (not Config::getS("io_graph_speeds").empty()) {
@@ -1331,7 +1347,7 @@ namespace Mem {
 				for (int i = 0; const auto& [name, ignored] : mem.disks) {
 					if (i * 2 > height - 2) break;
 					disk_meters_used[name] = Draw::Meter{disk_meter, "used"};
-					if (cmp_less_equal(mem.disks.size() * 3, height - 1))
+					if (visible_disks * 3 <= height - 2)
 						disk_meters_free[name] = Draw::Meter{disk_meter, "free"};
 				}
 
@@ -1353,7 +1369,7 @@ namespace Mem {
 		vector<string> comb_names (mem_names.begin(), mem_names.end());
 		if (show_swap and has_swap and not swap_disk) comb_names.insert(comb_names.end(), swap_names.begin(), swap_names.end());
 		for (const auto& name : comb_names) {
-			if (cy > height - 4) break;
+			if (cy + max(1, graph_height) + (mem_size > 2) > height - 2) break;
 			string title;
 			if (name == "swap_used") {
 				if (cy > height - 5) break;
@@ -1400,8 +1416,8 @@ namespace Mem {
 			const string hu_div = Theme::c("div_line") + Symbols::h_line + Theme::c("main_fg");
 			if (io_mode) {
 				for (const auto& mount : mem.disks_order) {
-					if (not disks.contains(mount)) continue;
-					if (cy > height - 3) break;
+					if ((hide_boot and mount == "/boot") or not disks.contains(mount)) continue;
+					if (cy + 2 + disks_io_h > height - 2) break;
 					const auto disk = safeVal(disks, mount);
 					if (disk.io_read.empty()) continue;
 					const string total = floating_humanizer(disk.total, not big_disk);
@@ -1440,7 +1456,7 @@ namespace Mem {
 			}
 			else {
 				for (const auto& mount : mem.disks_order) {
-					if (not disks.contains(mount)) continue;
+					if ((hide_boot and mount == "/boot") or not disks.contains(mount)) continue;
 					if (cy > height - 3) break;
 					const auto disk = safeVal(disks, mount);
 					if (disk.name.empty() or not disk_meters_used.contains(mount)) continue;
@@ -1467,11 +1483,11 @@ namespace Mem {
 						+ disk_meters_used.at(mount)(disk.used_percent) + rjust(human_used, (big_disk ? 9 : 5));
 					if (++cy > height - 3) break;
 
-					if (disk_meters_free.contains(mount) and cmp_less_equal(disks.size() * 3 + (show_io_stat ? disk_ios : 0), height - 1)) {
+					if (disk_meters_free.contains(mount) and visible_disks * 3 + (show_io_stat ? visible_ios : 0) <= height - 2) {
 						out += Mv::to(y+1+cy, x+1+cx) + (big_disk ? " Free:" + rjust(to_string(disk.free_percent) + '%', 4) : "F") + ' '
 						+ disk_meters_free.at(mount)(disk.free_percent) + rjust(human_free, (big_disk ? 9 : 5));
 						cy++;
-						if (cmp_less_equal(disks.size() * 4 + (show_io_stat ? disk_ios : 0), height - 1)) cy++;
+						if (visible_disks * 4 + (show_io_stat ? visible_ios : 0) <= height - 2) cy++;
 					}
 
 				}
@@ -2479,6 +2495,7 @@ namespace Draw {
 
 			if (mem_graphs) {
 				graph_height = max(1, (int)round((double)((height - (has_swap and not swap_disk ? 2 : 1)) - (mem_size == 3 ? 2 : 1) * item_height) / item_height));
+				if (height < min_height) graph_height = 1;
 				if (graph_height > 1) mem_meter += 6;
 			}
 			else
