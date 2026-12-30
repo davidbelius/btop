@@ -203,6 +203,7 @@ namespace Config {
 
 		{"background_update", 	"#* Update main ui in background when menus are showing, set this to false if the menus is flickering too much for comfort."},
 
+		{"show_dropbox",		"#* Show live Dropbox activity in place of the file panel (Linux, requires dropbox-activity)."},
 		{"file_panel_path",		"#* Read this text file on each update. An empty path disables the bottom panel."},
 		{"file_panel_title",	"#* Title of the file panel."},
 		{"file_panel_rows",		"#* Number of text rows for the bottom panel (1-50)."},
@@ -366,6 +367,7 @@ namespace Config {
 		{"swap_disk", true},
 		{"show_disks", true},
 		{"show_disk_free", true},
+		{"show_dropbox", false},
 		{"only_physical", true},
 		{"use_fstab", true},
 		{"zfs_hide_datasets", false},

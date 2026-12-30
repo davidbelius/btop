@@ -1377,20 +1377,27 @@ are retried automatically. For an external monitor, have the producer write
 a complete snapshot to a temporary file and rename it over the configured
 path. This lets multiple readers see consistent data. Pipes are best-effort
 snapshots: bytes are consumed by a single reader, and the reader closes
-between updates. btop never executes a command.
+between updates. The file path is always treated as data.
 
 #### Dropbox activity on Linux
 
-Run `contrib/btop-dropbox` with this fork's `btop` and the Archsurface
-`dropbox-activity` command on your PATH. Use the account running Dropbox.
-The launcher polls `dropbox-activity --once` every three seconds and replaces
-a private snapshot atomically. Press **q** to quit and stop polling.
-Each instance runs its own monitor.
+Use **Options → General → Show Dropbox** or set these values in
+`~/.config/btop/btop.conf` for a live right-hand column in ordinary `btop`:
 
-The Dropbox panel uses 36 columns on the right by default. Adjust it with
-`contrib/btop-dropbox --width 48` or use `--rows 2` for a bottom panel. The launcher copies your current btop settings into a
-temporary profile and overrides only the file panel. Settings changed in
-this session are discarded on exit. Regular `btop` is unaffected.
+```toml
+show_dropbox = true
+file_panel_width = 36
+```
+
+This setting defaults to false. Enabling it temporarily replaces the generic
+file panel and reuses its width and rows. Set the width to 0 for a bottom
+panel. The Linux build polls the fixed `dropbox-activity --once` helper
+beside the btop executable while the panel is visible. Use the account
+running Dropbox. The helper is provided by the Archsurface Dropbox role.
+
+For a one-off session, `contrib/btop-dropbox --width 48` or
+`contrib/btop-dropbox --rows 2` still works with both commands on PATH.
+The launcher uses a temporary profile and discards changes on exit.
 
 #### btop.conf: (auto generated if not found)
 

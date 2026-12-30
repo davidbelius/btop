@@ -21,11 +21,11 @@ def configure(directory, rows, width):
         (config / "themes").symlink_to((original / "themes").resolve())
     source = original / "btop.conf"
     text = source.read_text() if source.exists() else ""
-    text = re.sub(r"(?m)^[ \t]*file_panel_(path|title|rows|width)[ \t]*=.*$", "", text)
+    text = re.sub(r"(?m)^[ \t]*(?:show_dropbox|file_panel_(?:path|title|rows|width))[ \t]*=.*$", "", text)
     panel = directory / "activity"
     panel.write_text("Checking Dropbox…\n")
     (config / "btop.conf").write_text(
-        f'{text}\nfile_panel_path = "{panel}"\nfile_panel_title = "Dropbox"\nfile_panel_rows = {rows or 4}\nfile_panel_width = {0 if rows else width}\n'
+        f'{text}\nshow_dropbox = false\nfile_panel_path = "{panel}"\nfile_panel_title = "Dropbox"\nfile_panel_rows = {rows or 4}\nfile_panel_width = {0 if rows else width}\n'
     )
     return panel
 

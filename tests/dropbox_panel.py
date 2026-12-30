@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shutil
 import struct
 import subprocess
 import sys
@@ -28,10 +29,10 @@ def expect(fd, marker):
 launcher = Path(__file__).resolve().parents[1] / "contrib/btop-dropbox"
 with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
-    (root / "btop").symlink_to(Path(sys.argv[1]).resolve())
+    shutil.copy2(sys.argv[1], root / "btop")
     config = root / "config/btop/btop.conf"
     config.parent.mkdir(parents=True)
-    original = 'update_ms = 200\nfile_panel_title = "OldPanel"\nfile_panel_path = "/proc/version"\n'
+    original = 'show_dropbox = true\nfile_panel_width = 36\nupdate_ms = 200\nfile_panel_title = "OldPanel"\nfile_panel_path = "/proc/version"\n'
     config.write_text(original)
     activity = root / "dropbox-activity"
     activity.write_text("""#!/bin/sh
@@ -63,4 +64,23 @@ printf 'Syncing 2 files\\n\\nfolder/my file.txt\\nsecond.txt\\n'
             os.close(master)
     assert config.read_text() == original
     assert not list(root.glob("btop-dropbox-*"))
+    # Normal btop must honor the persistent setting and leave the file source intact.
+    for enabled in (True, False):
+        config.write_text(original if enabled else original.replace("show_dropbox = true", "show_dropbox = false"))
+        master, slave = pty.openpty()
+        fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 140, 0, 0))
+        with subprocess.Popen([root / "btop"], env=env, stdin=slave, stdout=slave, stderr=slave) as proc:
+            os.close(slave)
+            try:
+                if enabled:
+                    assert b"Dropbox" in expect(master, b"folder/my file.txt")
+                else:
+                    assert b"OldPanel" in expect(master, b"Linux version")
+                os.write(master, b"q")
+                assert proc.wait(timeout=2) == 0
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                os.close(master)
+        assert f"show_dropbox = {str(enabled).lower()}" in config.read_text()
 print("Dropbox panel smoke test passed")

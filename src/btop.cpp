@@ -226,6 +226,7 @@ void clean_quit(int sig) {
 	#endif
 	}
 
+	FilePanel::stop_dropbox();
 #ifdef GPU_SUPPORT
 	Gpu::Nvml::shutdown();
 	Gpu::Rsmi::shutdown();
