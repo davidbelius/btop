@@ -227,7 +227,7 @@ namespace Config {
 
 		{"show_disks", 			"#* If mem box should be split to also show disks info."},
 
-		{"show_disk_free",		"#* Show only free space for disks, including in compact layouts and IO mode percentages."},
+		{"show_disk_free",		"#* Show free disk space and IO mode percentages. Wide meters also show GiB used."},
 
 		{"only_physical", 		"#* Filter out non physical disks. Set this to False to include network disks, RAM disks and similar."},
 

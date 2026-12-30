@@ -1567,7 +1567,7 @@ swap_disk = true
 #* If mem box should be split to also show disks info.
 show_disks = true
 
-#* Show only free space for disks, including in compact layouts and IO mode percentages.
+#* Show free disk space and IO mode percentages. Wide meters also show GiB used.
 show_disk_free = false
 
 #* Filter out non physical disks. Set this to False to include network disks, RAM disks and similar.

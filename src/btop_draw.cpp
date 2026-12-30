@@ -1419,6 +1419,7 @@ namespace Mem {
 	int min_width = 36, min_height = 10;
 	int x = 1, y, width = 20, height;
 	int mem_width, disks_width, divider, item_height, mem_size, mem_meter, graph_height, disk_meter;
+	int used_field_width = 0;
 	int disks_io_h = 0;
 	int disks_io_half = 0;
 	bool shown = true, redraw = true;
@@ -1435,7 +1436,7 @@ namespace Mem {
 		auto show_swap = Config::getB("show_swap");
 		auto swap_disk = Config::getB("swap_disk");
 		auto show_disks = Config::getB("show_disks");
-		const bool free_only = Config::getB("show_disk_free");
+		const bool prefer_free = Config::getB("show_disk_free");
 		auto show_io_stat = Config::getB("show_io_stat");
 		auto io_mode = Config::getB("io_mode");
 		auto io_graph_combined = Config::getB("io_graph_combined");
@@ -1540,11 +1541,20 @@ namespace Mem {
 					}
 				}
 
+				// Keep the meters aligned and leave at least four cells for the bar.
+				used_field_width = 0;
+				if (prefer_free and not io_mode) {
+					int digits = 5;
+					for (const auto& [name, disk] : mem.disks)
+						digits = max(digits, static_cast<int>(to_string((disk.total >> 30) + 1).size()));
+					const int field_width = digits + 9; // " 36.7 GiB used"
+					if (disk_meter >= field_width + 4) used_field_width = field_width;
+				}
 				for (const auto& [name, ignored] : mem.disks) {
-					if (not free_only)
+					if (not prefer_free)
 						disk_meters_used[name] = Draw::Meter{disk_meter, "used"};
-					if (free_only or visible_disks * 3 <= height - 2)
-						disk_meters_free[name] = Draw::Meter{disk_meter, "free"};
+					if (prefer_free or visible_disks * 3 <= height - 2)
+						disk_meters_free[name] = Draw::Meter{disk_meter - used_field_width, "free"};
 				}
 
 				out += Mv::to(y, x + width - 6) + Fx::ub + Theme::c("mem_box") + Symbols::title_left + (io_mode ? Fx::b : "") + Theme::c("hi_fg")
@@ -1620,7 +1630,7 @@ namespace Mem {
 					out += Mv::to(y+1+cy, x+1+cx) + divider + Theme::c("title") + Fx::b + uresize(disk.name, disks_width - 8) + Mv::to(y+1+cy, x+cx + disks_width - total.size())
 						+ trans(total) + Fx::ub;
 					if (big_disk) {
-						const string percent = free_only ? "F" + to_string(disk.free_percent) : to_string(disk.used_percent);
+						const string percent = prefer_free ? "F" + to_string(disk.free_percent) : to_string(disk.used_percent);
 						out += Mv::to(y+1+cy, x+1+cx + round((double)disks_width / 2) - round((double)percent.size() / 2) - 1) + hu_div + percent + '%' + hu_div;
 					}
 					if (io_graphs.contains(mount + "_activity")) {
@@ -1655,7 +1665,7 @@ namespace Mem {
 					if ((hide_boot and mount == "/boot") or not disks.contains(mount)) continue;
 					if (cy > height - 3) break;
 					const auto disk = safeVal(disks, mount);
-					if (disk.name.empty() or not (free_only ? disk_meters_free : disk_meters_used).contains(mount)) continue;
+					if (disk.name.empty() or not (prefer_free ? disk_meters_free : disk_meters_used).contains(mount)) continue;
 					auto comb_val = (not disk.io_read.empty() ? disk.io_read.back() + disk.io_write.back() : 0ll);
 					const string human_io = (comb_val > 0 ? (disk.io_write.back() > 0 and big_disk ? "▼"s : ""s) + (disk.io_read.back() > 0 and big_disk ? "▲"s : ""s)
 											+ floating_humanizer(comb_val, true) : "");
@@ -1680,12 +1690,16 @@ namespace Mem {
 						auto& meters = free_space ? disk_meters_free : disk_meters_used;
 						out += Mv::to(y+1+cy, x+1+cx) + label + ' ' + meters.at(mount)(percent)
 							+ rjust(floating_humanizer(free_space ? disk.free : disk.used, not big_disk), big_disk ? 9 : 5);
+						if (prefer_free and used_field_width) {
+							const double gib = disk.used / 1073741824.0;
+							out += rjust(fmt::format("{:.{}f} GiB used", gib, gib < 1 ? 2 : gib < 100 ? 1 : 0), used_field_width);
+						}
 						++cy;
 					};
-					draw_space(free_only);
+					draw_space(prefer_free);
 					if (cy > height - 3) break;
 
-					if (not free_only and disk_meters_free.contains(mount) and visible_disks * 3 + (show_io_stat ? visible_ios : 0) <= height - 2) {
+					if (not prefer_free and disk_meters_free.contains(mount) and visible_disks * 3 + (show_io_stat ? visible_ios : 0) <= height - 2) {
 						draw_space(true);
 						if (visible_disks * 4 + (show_io_stat ? visible_ios : 0) <= height - 2) cy++;
 					}
