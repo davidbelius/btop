@@ -227,6 +227,8 @@ namespace Config {
 
 		{"show_disks", 			"#* If mem box should be split to also show disks info."},
 
+		{"show_disk_free",		"#* Show free disk space and IO mode percentages. Show the used amount on the same row."},
+
 		{"only_physical", 		"#* Filter out non physical disks. Set this to False to include network disks, RAM disks and similar."},
 
 		{"use_fstab", 			"#* Read disks list from /etc/fstab. This also disables only_physical."},
@@ -362,6 +364,7 @@ namespace Config {
 		{"show_swap", true},
 		{"swap_disk", true},
 		{"show_disks", true},
+		{"show_disk_free", true},
 		{"only_physical", true},
 		{"use_fstab", true},
 		{"zfs_hide_datasets", false},

@@ -1567,6 +1567,9 @@ swap_disk = true
 #* If mem box should be split to also show disks info.
 show_disks = true
 
+#* Show free disk space and IO mode percentages. Show the used amount on the same row.
+show_disk_free = true
+
 #* Filter out non physical disks. Set this to False to include network disks, RAM disks and similar.
 only_physical = true
 
