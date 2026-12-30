@@ -2493,11 +2493,11 @@ namespace Draw {
 		atomic_wait(Runner::active);
 		Config::unlock();
 		auto boxes = Config::getS("shown_boxes");
-		const int available_height = FilePanel::layout(Term::height, Term::get_min_size(boxes)[1]);
+		const auto [available_width, available_height] = FilePanel::layout(Term::width, Term::height, boxes);
 		auto cpu_bottom = Config::getB("cpu_bottom");
 		auto mem_below_net = Config::getB("mem_below_net");
 		auto proc_left = Config::getB("proc_left");
-		const auto compact = Term::compact_layout(boxes, Term::width, available_height);
+		const auto compact = Term::compact_layout(boxes, available_width, available_height);
 
 		Cpu::box.clear();
 
@@ -2577,7 +2577,7 @@ namespace Draw {
 				: 0;
 		#endif
             const bool show_temp = (Config::getB("check_temp") and got_sensors);
-			width = round((double)Term::width * width_p / 100);
+			width = round((double)available_width * width_p / 100);
 		#ifdef GPU_SUPPORT
 			if (Gpu::shown != 0 and not (Mem::shown or Net::shown or Proc::shown)) {
 				height = available_height - Gpu::total_height - gpus_extra_height;
@@ -2714,7 +2714,7 @@ namespace Draw {
 			for (auto i = 0; i < shown; ++i) {
 				redraw[i] = true;
 				int height = 0;
-				width = Term::width;
+				width = available_width;
 				if (Cpu::shown)
 					if (not (Mem::shown or Net::shown or Proc::shown))
 						height = min_height;
@@ -2753,13 +2753,13 @@ namespace Draw {
 			auto swap_disk = Config::getB("swap_disk");
 			auto mem_graphs = Config::getB("mem_graphs");
 
-			width = round((double)Term::width * (Proc::shown ? width_p : 100) / 100);
+			width = round((double)available_width * (Proc::shown ? width_p : 100) / 100);
 		#ifdef GPU_SUPPORT
 			height = floor(static_cast<double>(available_height) * (100 - Net::height_p * Net::shown*4 / ((Gpu::shown != 0 and Cpu::shown) + 4)) / 100) - Cpu::height - Gpu::total_height;
 		#else
 			height = floor(static_cast<double>(available_height) * (100 - Cpu::height_p * Cpu::shown - Net::height_p * Net::shown) / 100);
 		#endif
-			x = (proc_left and Proc::shown) ? Term::width - width + 1: 1;
+			x = (proc_left and Proc::shown) ? available_width - width + 1: 1;
 			if (mem_below_net and Net::shown)
 		#ifdef GPU_SUPPORT
 				y = available_height - height + 1 - (cpu_bottom ? Cpu::height : 0);
@@ -2820,13 +2820,13 @@ namespace Draw {
 		//* Calculate and draw net box outlines
 		if (Net::shown) {
 			using namespace Net;
-			width = round((double)Term::width * (Proc::shown ? width_p : 100) / 100);
+			width = round((double)available_width * (Proc::shown ? width_p : 100) / 100);
 		#ifdef GPU_SUPPORT
 			height = available_height - Cpu::height - Gpu::total_height - Mem::height;
 		#else
 			height = available_height - Cpu::height - Mem::height;
 		#endif
-			x = (proc_left and Proc::shown) ? Term::width - width + 1 : 1;
+			x = (proc_left and Proc::shown) ? available_width - width + 1 : 1;
 			if (mem_below_net and Mem::shown)
 			#ifdef GPU_SUPPORT
 				y = (cpu_bottom ? 1 : Cpu::height + 1) + Gpu::total_height;
@@ -2856,13 +2856,13 @@ namespace Draw {
 		//* Calculate and draw proc box outlines
 		if (Proc::shown) {
 			using namespace Proc;
-			width = Term::width - (Mem::shown ? Mem::width : (Net::shown ? Net::width : 0));
+			width = available_width - (Mem::shown ? Mem::width : (Net::shown ? Net::width : 0));
 		#ifdef GPU_SUPPORT
 			height = available_height - Cpu::height - Gpu::total_height;
 		#else
 			height = available_height - Cpu::height;
 		#endif
-			x = proc_left ? 1 : Term::width - width + 1;
+			x = proc_left ? 1 : available_width - width + 1;
 		#ifdef GPU_SUPPORT
 			y = ((cpu_bottom and Cpu::shown) ? 1 : Cpu::height + 1) + Gpu::total_height;
 		#else

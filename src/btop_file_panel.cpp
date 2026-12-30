@@ -24,7 +24,7 @@ namespace FilePanel {
 	using std::string;
 
 	namespace {
-		int top = 0, rows = 0;
+		int left = 1, top = 0, rows = 0, width = 0;
 		string path, title;
 
 		// Do not inspect size or seek. Many virtual files report zero bytes.
@@ -77,7 +77,8 @@ namespace FilePanel {
 
 		// Only render printable characters that fit in this row. In particular,
 		// never pass escape sequences or malformed UTF-8 through to the terminal.
-		string line(std::string_view input, int columns) {
+		string line(std::string_view input, int columns, size_t* consumed = nullptr) {
+			const auto original_size = input.size();
 			string out;
 			std::mbstate_t state{};
 			while (not input.empty() and columns > 0) {
@@ -101,31 +102,50 @@ namespace FilePanel {
 				}
 				input.remove_prefix(n);
 			}
+			if (consumed) *consumed = original_size - input.size();
 			return out;
 		}
 	}
 
-	int layout(int height, int minimum) {
+	std::pair<int, int> layout(int columns, int height, const string& boxes) {
 		path = Config::getS("file_panel_path");
 		title = Config::getS("file_panel_title");
-		rows = Config::getI("file_panel_rows");
-		// A wide terminal may fit the file panel by rearranging the other boxes.
-		if (not path.empty()) {
-			const auto layout = Term::compact_layout(Config::getS("shown_boxes"), Term::width, height - rows - 2);
-			if (layout) minimum = layout.min_height;
+		rows = 0;
+		if (path.empty() or boxes.empty()) return {columns, height};
+		const auto minimum = Term::get_min_size(boxes);
+		const int requested = Config::getI("file_panel_width");
+		if (requested > 0) {
+			// A narrower layout may switch from three columns to stacked boxes.
+			for (width = requested; width >= 20; --width) {
+				const int remaining = columns - width;
+				const auto compact = Term::compact_layout(boxes, remaining, height);
+				if (compact ? height < compact.min_height or remaining < compact.min_width
+				            : remaining < minimum[0] or height < minimum[1]) continue;
+				left = remaining + 1;
+				top = 1;
+				rows = height - 2;
+				return {remaining, height};
+			}
+			return {columns, height};
 		}
-		if (path.empty() or minimum == 0 or height - minimum < rows + 2) {
+		left = 1;
+		width = columns;
+		rows = Config::getI("file_panel_rows");
+		int min_height = minimum[1];
+		// A wide terminal may fit the file panel by rearranging the other boxes.
+		if (const auto compact = Term::compact_layout(boxes, columns, height - rows - 2))
+			min_height = compact.min_height;
+		if (min_height == 0 or height - min_height < rows + 2) {
 			rows = 0;
-			return height;
+			return {columns, height};
 		}
 		top = height - rows - 1;
-		return top - 1;
+		return {columns, top - 1};
 	}
 
 	string draw(bool refresh) {
 		if (rows == 0) return {};
-		const int width = Term::width;
-		string out = Draw::createBox(1, top, width, rows + 2, Theme::c("mem_box"), true, line(title, width - 6));
+		string out = Draw::createBox(left, top, width, rows + 2, Theme::c("mem_box"), true, line(title, width - 6));
 		bool privileged = getuid() != geteuid() or getgid() != getegid();
 #ifdef __linux__
 		privileged |= getauxval(AT_SECURE) != 0;
@@ -136,7 +156,12 @@ namespace FilePanel {
 		out += Theme::c("main_fg");
 		for (int i = 0; i < rows and not text.empty(); ++i) {
 			const auto end = text.find('\n');
-			out += Mv::to(top + i + 1, 3) + line(text.substr(0, end), width - 4);
+			size_t consumed = 0;
+			out += Mv::to(top + i + 1, left + 2) + line(text.substr(0, end), width - 4, &consumed);
+			if (left > 1 and consumed < std::min(end, text.size())) {
+				text.remove_prefix(consumed);
+				continue;
+			}
 			if (end == string::npos) break;
 			text.remove_prefix(end + 1);
 		}

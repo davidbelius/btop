@@ -17,8 +17,8 @@ import time
 from contextlib import contextmanager
 
 
-def resize(fd, height):
-    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, 140, 0, 0))
+def resize(fd, height, width=140):
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", height, width, 0, 0))
 
 
 def read_until(fd, marker, timeout=5):
@@ -35,8 +35,9 @@ def read_until(fd, marker, timeout=5):
 
 
 @contextmanager
-def panel(root, path):
+def panel(root, path, width=0):
     (root / "btop/btop.conf").write_text(
+        f'file_panel_width = {width}\n'
         f'file_panel_path = "{path}"\nfile_panel_title = "TestPanel"\n'
         'file_panel_rows = 3\nupdate_ms = 200\nshown_boxes = "cpu mem net proc"\n'
     )
@@ -86,6 +87,18 @@ with tempfile.TemporaryDirectory() as tmp:
         read_until(fd, b"replacement text")
     with panel(root, "/proc/version") as (fd, _):
         read_until(fd, b"Linux version")
+    source.write_text("a" * 32 + "wrapped-path")
+    with panel(root, source, width=36) as (fd, proc):
+        output = read_until(fd, b"wrapped-path")
+        assert b"\x1b[2;107f" + b"a" * 32 in output
+        assert b"\x1b[3;107fwrapped-path" in output
+        resize(fd, 7, 116)
+        proc.send_signal(signal.SIGWINCH)
+        read_until(fd, b"cpu")
+        assert b"TestPanel" not in read_until(fd, b"cpu")
+        resize(fd, 7, 180)
+        proc.send_signal(signal.SIGWINCH)
+        assert b"\x1b[3;147fwrapped-path" in read_until(fd, b"wrapped-path")
     source.unlink()
     os.mkfifo(source)
     with panel(root, source) as (fd, _):

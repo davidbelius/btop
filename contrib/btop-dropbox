@@ -13,7 +13,7 @@ import tempfile
 import time
 
 
-def configure(directory, rows):
+def configure(directory, rows, width):
     original = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "btop"
     config = directory / "btop"
     config.mkdir()
@@ -21,11 +21,11 @@ def configure(directory, rows):
         (config / "themes").symlink_to((original / "themes").resolve())
     source = original / "btop.conf"
     text = source.read_text() if source.exists() else ""
-    text = re.sub(r"(?m)^[ \t]*file_panel_(path|title|rows)[ \t]*=.*$", "", text)
+    text = re.sub(r"(?m)^[ \t]*file_panel_(path|title|rows|width)[ \t]*=.*$", "", text)
     panel = directory / "activity"
     panel.write_text("Checking Dropbox…\n")
     (config / "btop.conf").write_text(
-        f'{text}\nfile_panel_path = "{panel}"\nfile_panel_title = "Dropbox"\nfile_panel_rows = {rows}\n'
+        f'{text}\nfile_panel_path = "{panel}"\nfile_panel_title = "Dropbox"\nfile_panel_rows = {rows or 4}\nfile_panel_width = {0 if rows else width}\n'
     )
     return panel
 
@@ -55,19 +55,23 @@ def snapshot(viewer, rows):
         return error.decode(errors="replace").strip() or "Dropbox activity unavailable."
     # The standalone monitor separates status and syncing paths with a blank line.
     lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
-    if len(lines) > rows:
+    if rows and len(lines) > rows:
         lines = lines[:rows - 1] + [f"{lines[rows - 1]}  (+{len(lines) - rows} more)"]
     return "\n".join(lines) or "No Dropbox status available."
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--rows", type=int, default=4, help="panel height in lines (2–50)")
+    layout = parser.add_mutually_exclusive_group()
+    layout.add_argument("--width", type=int, default=36, help="right panel width (20–200 columns)")
+    layout.add_argument("--rows", type=int, help="use a bottom panel with 2–50 rows instead")
     args = parser.parse_args()
-    if not 2 <= args.rows <= 50:
+    if not 20 <= args.width <= 200:
+        parser.error("--width must be between 20 and 200")
+    if args.rows is not None and not 2 <= args.rows <= 50:
         parser.error("--rows must be between 2 and 50")
     with tempfile.TemporaryDirectory(prefix="btop-dropbox-") as tmp:
-        panel = configure(Path(tmp), args.rows)
+        panel = configure(Path(tmp), args.rows, args.width)
         with subprocess.Popen(["btop"], env=dict(os.environ, XDG_CONFIG_HOME=tmp)) as viewer:
             try:
                 while viewer.poll() is None:

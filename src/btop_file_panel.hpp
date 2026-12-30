@@ -2,9 +2,10 @@
 #pragma once
 
 #include <string>
+#include <utility>
 
 namespace FilePanel {
-	// Reserve space below the normal boxes, returning their available height.
-	int layout(int height, int minimum);
+	// Return the width and height left for the standard boxes.
+	std::pair<int, int> layout(int columns, int height, const std::string& boxes);
 	std::string draw(bool refresh);
 }

@@ -1361,13 +1361,17 @@ file_panel_title = "Load average"
 file_panel_rows = 1
 ```
 
+Set `file_panel_width` to 20–200 columns for a full-height box on the right.
+It wraps long lines and shrinks or hides when other boxes need room.
+The default of 0 uses the bottom layout and clips long lines.
+
 An empty path (the default) disables the panel. Choose 1–50 content rows
 (default 4). The panel needs two additional border rows and automatically
 hides if the other boxes need the space. Paths are literal, with no shell
 expansion. The panel is disabled for setuid execution and Linux secure execution.
 
 btop reopens the path on each normal update and reads up to 64 KiB without
-seeking or checking file size. It clips lines to fit and treats control
+seeking or checking file size. It treats control
 characters as spaces. A slow read can finish on a later update. Missing files
 are retried automatically. For an external monitor, have the producer write
 a complete snapshot to a temporary file and rename it over the configured
@@ -1383,8 +1387,8 @@ The launcher polls `dropbox-activity --once` every three seconds and replaces
 a private snapshot atomically. Press **q** to quit and stop polling.
 Each instance runs its own monitor.
 
-The panel has four content rows by default. Use `contrib/btop-dropbox --rows 2`
-in a short terminal. The launcher copies your current btop settings into a
+The Dropbox panel uses 36 columns on the right by default. Adjust it with
+`contrib/btop-dropbox --width 48` or use `--rows 2` for a bottom panel. The launcher copies your current btop settings into a
 temporary profile and overrides only the file panel. Settings changed in
 this session are discarded on exit. Regular `btop` is unaffected.
 

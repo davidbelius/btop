@@ -359,15 +359,19 @@ namespace Menu {
 				"\"%M\" = minute, \"%S\" = second",
 				"\"%d\" = day, \"%m\" = month, \"%y\" = year"},
 			{"file_panel_path",
-				"Display a text file below the other boxes.",
+				"Display a text file in a separate box.",
 				"Enter a path, or clear it to disable.",
 				"Reads up to 64 KiB per update.",
 				"No commands or shell expansion."},
 			{"file_panel_title",
 				"Heading for the file panel."},
 			{"file_panel_rows",
-				"Number of text rows to show (1-50).",
+				"Bottom panel content rows (1-50).",
 				"The panel hides if it does not fit."},
+			{"file_panel_width",
+				"Right panel width in columns (20-200).",
+				"Set to 0 for a bottom panel.",
+				"The side panel shrinks or hides to fit."},
 			{"base_10_sizes",
 				"Use base 10 for bits and bytes sizes.",
 				"",
@@ -1453,7 +1457,7 @@ static int optionsMenu(const string& key) {
 				}
 				else if (selPred.test(isInt) and Config::intValid(option, editor.text)) {
 					Config::set(option, stoi(editor.text));
-					if (option == "file_panel_rows") screen_redraw = true;
+					if (option.starts_with("file_panel_")) screen_redraw = true;
 				}
 				else
 					warnings = Config::validError;
@@ -1536,10 +1540,14 @@ static int optionsMenu(const string& key) {
 				long value = Config::getI(option);
 				if (key == "right" or (vim_keys and key == "l")) value += mod;
 				else value -= mod;
+				if (option == "file_panel_width") {
+					if (value == 1) value = 20;
+					else if (value == 19) value = 0;
+				}
 
 				if (Config::intValid(option, to_string(value))) {
 					Config::set(option, static_cast<int>(value));
-					if (option == "file_panel_rows") screen_redraw = true;
+					if (option.starts_with("file_panel_")) screen_redraw = true;
 				}
 				else {
 					warnings = Config::validError;
