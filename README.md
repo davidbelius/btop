@@ -1375,6 +1375,19 @@ path. This lets multiple readers see consistent data. Pipes are best-effort
 snapshots: bytes are consumed by a single reader, and the reader closes
 between updates. btop never executes a command.
 
+#### Dropbox activity on Linux
+
+Run `contrib/btop-dropbox` with this fork's `btop` and the Archsurface
+`dropbox-activity` command on your PATH. Use the account running Dropbox.
+The launcher polls `dropbox-activity --once` every three seconds and replaces
+a private snapshot atomically. Press **q** to quit and stop polling.
+Each instance runs its own monitor.
+
+The panel has four content rows by default. Use `contrib/btop-dropbox --rows 2`
+in a short terminal. The launcher copies your current btop settings into a
+temporary profile and overrides only the file panel. Settings changed in
+this session are discarded on exit. Regular `btop` is unaffected.
+
 #### btop.conf: (auto generated if not found)
 
 ```toml

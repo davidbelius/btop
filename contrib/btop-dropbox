@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Launch btop with a temporary, live Dropbox activity panel."""
+
+import argparse
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def configure(directory, rows):
+    original = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "btop"
+    config = directory / "btop"
+    config.mkdir()
+    if (original / "themes").is_dir():
+        (config / "themes").symlink_to((original / "themes").resolve())
+    source = original / "btop.conf"
+    text = source.read_text() if source.exists() else ""
+    text = re.sub(r"(?m)^[ \t]*file_panel_(path|title|rows)[ \t]*=.*$", "", text)
+    panel = directory / "activity"
+    panel.write_text("Checking Dropbox…\n")
+    (config / "btop.conf").write_text(
+        f'{text}\nfile_panel_path = "{panel}"\nfile_panel_title = "Dropbox"\nfile_panel_rows = {rows}\n'
+    )
+    return panel
+
+
+def snapshot(viewer, rows):
+    try:
+        scan = subprocess.Popen(["dropbox-activity", "--once"], stdin=subprocess.DEVNULL,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except OSError as error:
+        return f"Cannot run dropbox-activity: {error}"
+    with scan:
+        deadline = time.monotonic() + 15
+        try:
+            while viewer.poll() is None:
+                try:
+                    output, error = scan.communicate(timeout=0.25)
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() >= deadline:
+                        return "Dropbox activity timed out. Retrying…"
+            else:
+                return ""
+        finally:
+            if scan.poll() is None:
+                scan.kill()
+    if scan.returncode:
+        return error.decode(errors="replace").strip() or "Dropbox activity unavailable."
+    # The standalone monitor separates status and syncing paths with a blank line.
+    lines = [line for line in output.decode(errors="replace").splitlines() if line.strip()]
+    if len(lines) > rows:
+        lines = lines[:rows - 1] + [f"{lines[rows - 1]}  (+{len(lines) - rows} more)"]
+    return "\n".join(lines) or "No Dropbox status available."
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--rows", type=int, default=4, help="panel height in lines (2–50)")
+    args = parser.parse_args()
+    if not 2 <= args.rows <= 50:
+        parser.error("--rows must be between 2 and 50")
+    with tempfile.TemporaryDirectory(prefix="btop-dropbox-") as tmp:
+        panel = configure(Path(tmp), args.rows)
+        with subprocess.Popen(["btop"], env=dict(os.environ, XDG_CONFIG_HOME=tmp)) as viewer:
+            try:
+                while viewer.poll() is None:
+                    report = snapshot(viewer, args.rows)
+                    if not report:
+                        break
+                    staging = panel.with_suffix(".new")
+                    staging.write_text(report + "\n")
+                    staging.replace(panel)
+                    try:
+                        viewer.wait(timeout=3)
+                    except subprocess.TimeoutExpired:
+                        pass
+            finally:
+                if viewer.poll() is None:
+                    viewer.terminate()
+            return viewer.wait()
+
+
+if __name__ == "__main__":
+    def stop(*_):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except OSError as error:
+        sys.exit(str(error))
