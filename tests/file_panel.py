@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as tmp:
         resize(fd, 24)
         proc.send_signal(signal.SIGWINCH)
         read_until(fd, b"replacement text")
-        resize(fd, 20)
+        resize(fd, 17)
         proc.send_signal(signal.SIGWINCH)
         read_until(fd, b"cpu")
         assert b"TestPanel" not in read_until(fd, b"cpu")
