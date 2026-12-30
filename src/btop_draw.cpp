@@ -1419,7 +1419,8 @@ namespace Mem {
 	int min_width = 36, min_height = 10;
 	int x = 1, y, width = 20, height;
 	int mem_width, disks_width, divider, item_height, mem_size, mem_meter, graph_height, disk_meter;
-	int used_field_width = 0;
+	bool compact_disk_values = false;
+	int free_meter = 0;
 	int disks_io_h = 0;
 	int disks_io_half = 0;
 	bool shown = true, redraw = true;
@@ -1541,20 +1542,24 @@ namespace Mem {
 					}
 				}
 
-				// Keep the meters aligned and leave at least four cells for the bar.
-				used_field_width = 0;
+				// Reserve both values before sizing the free-space meter.
+				free_meter = disk_meter;
+				compact_disk_values = false;
 				if (prefer_free and not io_mode) {
 					int digits = 5;
 					for (const auto& [name, disk] : mem.disks)
 						digits = max(digits, static_cast<int>(to_string((disk.total >> 30) + 1).size()));
 					const int field_width = digits + 9; // " 36.7 GiB used"
-					if (disk_meter >= field_width + 4) used_field_width = field_width;
+					compact_disk_values = disk_meter < field_width + 4;
+					// Compact row: "F" + optional percentage + space + bar + "  1023G U1023G".
+					free_meter = compact_disk_values ? disks_width - (disks_width >= 25 ? 19 : 15)
+					                                 : disk_meter - field_width;
 				}
 				for (const auto& [name, ignored] : mem.disks) {
 					if (not prefer_free)
 						disk_meters_used[name] = Draw::Meter{disk_meter, "used"};
 					if (prefer_free or visible_disks * 3 <= height - 2)
-						disk_meters_free[name] = Draw::Meter{disk_meter - used_field_width, "free"};
+						disk_meters_free[name] = Draw::Meter{free_meter, "free"};
 				}
 
 				out += Mv::to(y, x + width - 6) + Fx::ub + Theme::c("mem_box") + Symbols::title_left + (io_mode ? Fx::b : "") + Theme::c("hi_fg")
@@ -1685,14 +1690,21 @@ namespace Mem {
 
 					auto draw_space = [&](bool free_space) {
 						const auto percent = free_space ? disk.free_percent : disk.used_percent;
+						if (compact_disk_values) {
+							const string label = big_disk ? "F" + rjust(to_string(percent) + '%', 4) : "F";
+							out += Mv::to(y+1+cy, x+1+cx) + label + ' ' + disk_meters_free.at(mount)(percent)
+								+ rjust(floating_humanizer(disk.free, true), 6) + " U" + rjust(floating_humanizer(disk.used, true), 5);
+							++cy;
+							return;
+						}
 						const string label = big_disk ? (free_space ? " Free:" : " Used:") + rjust(to_string(percent) + '%', 4)
 						                              : (free_space ? "F" : "U");
 						auto& meters = free_space ? disk_meters_free : disk_meters_used;
 						out += Mv::to(y+1+cy, x+1+cx) + label + ' ' + meters.at(mount)(percent)
 							+ rjust(floating_humanizer(free_space ? disk.free : disk.used, not big_disk), big_disk ? 9 : 5);
-						if (prefer_free and used_field_width) {
+						if (prefer_free) {
 							const double gib = disk.used / 1073741824.0;
-							out += rjust(fmt::format("{:.{}f} GiB used", gib, gib < 1 ? 2 : gib < 100 ? 1 : 0), used_field_width);
+							out += rjust(fmt::format("{:.{}f} GiB used", gib, gib < 1 ? 2 : gib < 100 ? 1 : 0), disk_meter - free_meter);
 						}
 						++cy;
 					};

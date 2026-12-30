@@ -681,7 +681,7 @@ namespace Menu {
 			{"show_disk_free",
 				"Show free disk space instead of used.",
 				"",
-				"Wide panels also show GiB used.",
+				"Show used space on the same row.",
 				"IO mode shows the free percentage.",
 				"",
 				"True or False."},
