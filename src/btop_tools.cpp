@@ -135,9 +135,25 @@ namespace Term {
 	#ifdef GPU_SUPPORT
 		if (Config::getS("show_gpu_info") != "Off") cpu_rows += Gpu::count;
 	#endif
-		// Process details use eight rows. Keep room for the headers, banner
-		// and at least one selectable process. Memory needs five inner rows.
-		constexpr int process_rows = 13, memory_rows = 7;
+		constexpr int process_rows = Proc::detail_min_height, memory_rows = 7;
+		// Once the network box no longer fits, use three full-height columns.
+		// Leave shown_boxes untouched so resizing restores the user's layout.
+		if (mem and cols >= 36 + memory + Proc::min_width) {
+			const int full_height = stack ? cpu_rows + memory_rows : max(cpu_rows, memory_rows + Net::min_height);
+			if (rows < max(process_rows, full_height)) {
+				const int remaining = cols - memory - Proc::min_width;
+				const int extra = max(0, remaining - Cpu::min_width);
+				const int proc = Proc::min_width + extra / 2;
+				const int mid = memory + extra / 4;
+				const int cpu = cols - mid - proc;
+				const bool left = Config::getB("proc_left");
+				result.proc = {left ? 1 : cpu + mid + 1, 1, proc, rows};
+				result.mem = {left ? proc + 1 : cpu + 1, 1, mid, rows};
+				result.cpu = {left ? proc + mid + 1 : 1, 1, cpu, rows};
+				result.min_height = memory_rows;
+				return result;
+			}
+		}
 		result.min_height = max(process_rows, cpu_rows);
 		const int extra = cols - required;
 		const int proc_width = Proc::min_width + extra / 2;

@@ -606,7 +606,7 @@ namespace Runner {
 				}
 
 				//? NET
-				if (v_contains(conf.boxes, "net")) {
+				if (Net::shown and v_contains(conf.boxes, "net")) {
 					try {
 						if (Global::debug) debug_timer("net", collect_begin);
 

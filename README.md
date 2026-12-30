@@ -1328,15 +1328,22 @@ restore the usual layout. No configuration change is needed.
 
 | Terminal size (columns × rows) | Layout |
 | --- | --- |
+| 116–139 × 7–14 or 140+ × 7–12 | CPU, memory and processes side by side, network temporarily hidden |
 | 116–139 × 15–23 | CPU above memory and network side by side, processes alongside |
 | 140+ × 13–23 | Full-height CPU and process columns, memory above network in the middle |
+
+When the normal CPU graph and frame would crowd out core readings, a
+compact grid shows usage per logical CPU. It includes temperatures and
+load averages where space allows. A count on the bottom border indicates
+any additional cores. Enlarging the window restores the network box
+automatically without changing `shown_boxes`.
 
 When disk entries would overflow, btop hides `/boot` first. It reappears
 when space permits. The configured disk order and filters stay intact.
 
 These minimums assume the four standard boxes. Inline GPU statistics may
-need extra rows. Dedicated GPU boxes keep the standard layout. The main,
-Options and Help menus fit in 13 rows. The signal picker still needs 24.
+need extra rows. Dedicated GPU boxes keep the standard layout. Process details and the main,
+Options and Help menus need 13 rows. The signal picker still needs 24.
 
 ## Configurability
 

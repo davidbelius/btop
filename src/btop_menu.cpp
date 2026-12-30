@@ -1962,6 +1962,8 @@ static int optionsMenu(const string& key) {
 	bitset<8> menuMask;
 
 	void process(const std::string_view key) {
+		// Even the standard size-error dialog requires ten rows.
+		if (Term::height < 11) menuMask.reset();
 		if (menuMask.none()) {
 			Menu::active = false;
 			Global::overlay.clear();

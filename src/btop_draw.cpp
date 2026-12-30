@@ -565,6 +565,78 @@ namespace Cpu {
 	vector<Draw::Graph> gpu_temp_graphs;
 	vector<Draw::Graph> gpu_mem_graphs;
 
+	bool flat = false;
+
+	static char core_label(int num) {
+		if (Config::getB("show_core_type") and cmp_less(num, core_types.size())) {
+			switch (core_types.at(num)) {
+				case CoreType::Performance: return 'P';
+				case CoreType::Efficiency: return 'E';
+				case CoreType::Unknown: break;
+			}
+		}
+		return 'C';
+	}
+
+	static const string& core_color(char label, bool enabled) {
+		if (not enabled) return Theme::c("inactive_fg");
+		if (label == 'P') return Theme::c("core_p_fg");
+		if (label == 'E') return Theme::c("core_e_fg");
+		return Theme::c("main_fg");
+	}
+
+	// Trade the graph and inner frame for a grid when they would hide cores.
+	static string draw_flat(const cpu_info& cpu) {
+		string out = box;
+		const int inner = width - 2;
+		const int count = cpu.core_percent.size();
+		const auto& total = cpu.cpu_percent.at("total");
+		if (total.empty() or count == 0) return out;
+
+		const bool temps = Config::getB("check_temp") and got_sensors;
+		const auto temperature = [&](size_t i) -> string {
+			if (not temps or i >= cpu.temp.size() or cpu.temp[i].empty()) return {};
+			auto [value, unit] = celsius_to(cpu.temp[i].back(), Config::getS("temp_scale"));
+			return to_string(value) + unit;
+		};
+		string summary = "CPU " + to_string(total.back()) + "%  " + temperature(0);
+		if (Config::getB("show_cpu_freq") and not cpuHz.empty()) summary += "  " + cpuHz;
+		out += Mv::to(y + 1, x + 2) + Theme::c("title") + Fx::b + uresize(summary, inner - 2, true) + Fx::ub;
+		const int bar = inner - (int)ulen(summary, true) - 4;
+		if (bar >= 5) out += "  " + Draw::Meter{bar, "cpu"}(clamp(total.back(), 0ll, 100ll));
+
+		const int digits = to_string(count - 1).size();
+		const int cell = digits + 7; // label, index, gap, percentage, separator
+		const int max_rows = height - 3;
+		const bool per_temp = temps and not cpu_temp_only and Config::getB("show_coretemp")
+			and inner / (cell + 6) * max_rows >= count;
+		const int capacity = max(1, inner / (cell + (per_temp ? 6 : 0)));
+		const int grid_rows = min(max_rows, (count + capacity - 1) / capacity);
+		const int columns = min(capacity, (count + grid_rows - 1) / grid_rows);
+		const int visible = min(count, grid_rows * columns);
+		const int pad = (inner / columns - cell - (per_temp ? 6 : 0) + 1) / 2;
+		const int first = y + 2 + max(0, (max_rows - grid_rows - 1) / 2);
+		for (int n = 0; n < visible; ++n) {
+			const auto& samples = cpu.core_percent[n];
+			if (samples.empty()) continue;
+			const auto value = clamp(samples.back(), 0ll, 100ll);
+			const bool active = not cpu.active_cpus or rng::find(*cpu.active_cpus, n) != cpu.active_cpus->end();
+			const char label = core_label(n);
+			out += Mv::to(first + n / columns, x + 1 + pad + (n % columns) * inner / columns)
+				+ core_color(label, active) + label + ljust(to_string(n), digits) + ' '
+				+ (active ? Theme::g("cpu").at(value) : Theme::c("inactive_fg")) + rjust(to_string(value), 3) + '%';
+			if (per_temp) out += Theme::c("main_fg") + rjust(temperature(n + 1), 6, true, true);
+		}
+		if (grid_rows < max_rows) {
+			string load = "Load";
+			for (const auto value : cpu.load_avg) load += fmt::format(" {:.2f}", value);
+			out += Mv::to(y + height - 2, x + 2) + Theme::c("main_fg") + uresize(load, inner - 2);
+		}
+		if (visible < count)
+			out += Mv::to(y + height - 1, x + 2) + Theme::c("title") + fmt::format("+{} cores", count - visible);
+		return out + Fx::reset;
+	}
+
     string draw(
 		const cpu_info& cpu,
 #if defined(GPU_SUPPORT)
@@ -574,6 +646,7 @@ namespace Cpu {
 		bool data_same
 	) {
 		if (Runner::stopping) return "";
+		if (flat) return draw_flat(cpu);
 		if (force_redraw) redraw = true;
 		bool show_temps = (Config::getB("check_temp") and got_sensors);
 		bool show_watts = (Config::getB("show_cpu_watts") and supports_watts);
@@ -915,19 +988,6 @@ namespace Cpu {
 			return !cpu.active_cpus.has_value() || std::ranges::find(cpu.active_cpus.value(), num) != cpu.active_cpus.value().end();
 		};
 		
-		//? Label cores P/E on hybrid cpus, C otherwise
-		const bool show_core_type = Config::getB("show_core_type");
-		auto core_label = [&](const int num) -> char {
-			if (show_core_type and cmp_less(num, core_types.size())) {
-				switch (core_types.at(num)) {
-					case CoreType::Performance: return 'P';
-					case CoreType::Efficiency: return 'E';
-					case CoreType::Unknown: break;
-				}
-			}
-			return 'C';
-		};
-		
 		//? Core text and graphs
 		int cx = 0, cy = (has_clusters ? 0 : 1), cc = 0, core_width = (b_column_size == 0 ? 2 : 3);
 		if (Shared::coreCount >= 100) core_width++;
@@ -936,10 +996,7 @@ namespace Cpu {
 		auto draw_core = [&](int n) {
 			const bool enabled = is_cpu_enabled(n);
 			const char label = core_label(n);
-			const auto& label_color = not enabled ? Theme::c("inactive_fg")
-				: label == 'P' ? Theme::c("core_p_fg")
-				: label == 'E' ? Theme::c("core_e_fg")
-				: Theme::c("main_fg");
+			const auto& label_color = core_color(label, enabled);
 			out += Mv::to(b_y + cy + 1, b_x + cx + 1) + label_color + (Shared::coreCount < 100 ? Fx::b + label + Fx::ub : "")
 				+ Theme::c(enabled ? "main_fg" : "inactive_fg") + label_color + ljust(to_string(n), core_width);
 			if ((b_column_size > 0 or extra_width > 0) and cmp_less(n, core_graphs.size()))
@@ -2105,10 +2162,12 @@ namespace Proc {
 			const string t_color = (selected == 0 ? Theme::c("inactive_fg") : Theme::c("title"));
 			const string hi_color = (selected == 0 ? Theme::c("inactive_fg") : Theme::c("hi_fg"));
 			int mouse_x = x + 14;
-			out += Mv::to(y + height - 1, x + 1) + title_left_down + Fx::b + hi_color + up_button + Theme::c("title") + " select " + down_button + Fx::ub + title_right_down
-				+ title_left_down + Fx::b + t_color + "info " + hi_color + Symbols::enter + Fx::ub + title_right_down;
+			out += Mv::to(y + height - 1, x + 1) + title_left_down + Fx::b + hi_color + up_button + Theme::c("title") + " select " + down_button + Fx::ub + title_right_down;
+			if (Proc::height >= detail_min_height) {
+				out += title_left_down + Fx::b + t_color + "info " + hi_color + Symbols::enter + Fx::ub + title_right_down;
 				if (selected > 0) Input::mouse_mappings["info_enter"] = {y + height - 1, mouse_x, 1, 6};
 				mouse_x += 8;
+			}
 			if (width > 60) {
 				out += title_left_down + Fx::b + hi_color + 't' + t_color + "erminate" + Fx::ub + title_right_down;
 				if (selected > 0) Input::mouse_mappings["t"] = {y + height - 1, mouse_x, 1, 9};
@@ -2456,11 +2515,28 @@ namespace Draw {
 		}
 	#endif
 		Mem::shown = boxes.contains("mem");
-		Net::shown = boxes.contains("net");
+		Net::shown = boxes.contains("net") and (not compact or compact.net.height > 0);
 		Proc::shown = boxes.contains("proc");
 
 		//* Calculate and draw cpu box outlines
-		if (Cpu::shown) {
+		Cpu::flat = false;
+		if (compact) {
+			const auto& rect = compact.cpu;
+			const int cell = Config::getB("check_temp") and Cpu::got_sensors ? 14 : 8;
+			const int columns = (rect.width - rect.width / 3) / cell;
+			int rows = rect.height - 6;
+		#ifdef GPU_SUPPORT
+			if (Config::getS("show_gpu_info") != "Off") rows -= Gpu::count;
+		#endif
+			Cpu::flat = rect.width < Cpu::min_width or rect.height < Cpu::min_height
+				or columns * rows < Shared::coreCount;
+		}
+		if (Cpu::flat) {
+			using namespace Cpu;
+			compact.cpu.apply(x, y, width, height);
+			box = createBox(x, y, width, height, Theme::c("cpu_box"), true, "cpu", "", 1);
+		}
+		else if (Cpu::shown) {
 			using namespace Cpu;
 		#ifdef GPU_SUPPORT
 			// inline GPU information
@@ -2763,6 +2839,10 @@ namespace Draw {
 		#endif
 			if (compact) compact.proc.apply(x, y, width, height);
 
+			if (height < detail_min_height and Config::getB("show_detailed")) {
+				close_details();
+				Config::set("update_following", true);
+			}
 			select_max = height - 3;
 			box = createBox(x, y, width, height, Theme::c("proc_box"), true, "proc", "", 4);
 		}
