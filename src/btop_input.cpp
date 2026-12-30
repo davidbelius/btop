@@ -459,6 +459,7 @@ namespace Input {
 						keep_going = true;
 				}
 				else if (is_in(key, "enter", "info_enter")) {
+					if (Proc::height < Proc::detail_min_height) return;
 					if (Config::getI("proc_selected") == 0 and not Config::getB("show_detailed")) {
 						return;
 					}
@@ -473,18 +474,7 @@ namespace Input {
 						Config::set("show_detailed", true);
 					}
 					else if (Config::getB("show_detailed")) {
-						if (Config::getB("proc_follow_detailed")) {
-							Config::set("restore_detailed_pid", Config::getI("detailed_pid"));
-							if (Config::getB("follow_process") and Config::getI("followed_pid") == Config::getI("detailed_pid")) {
-								Config::flip("follow_process");
-								Config::set("followed_pid", 0);
-								Config::set("proc_followed", 0);
-							}
-						}
-						else if (Config::getI("proc_last_selected") > 0) Config::set("proc_selected", Config::getI("proc_last_selected"));
-						Config::set("proc_last_selected", 0);
-						Config::set("detailed_pid", 0);
-						Config::set("show_detailed", false);
+						Proc::close_details();
 					}
 					Config::set("update_following", true);
 				}

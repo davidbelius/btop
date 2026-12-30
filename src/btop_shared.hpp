@@ -363,6 +363,8 @@ namespace Net {
 }
 
 namespace Proc {
+	constexpr int detail_min_height = 13;
+	void close_details();
 	extern atomic<int> numpids;
 
 	extern string box;
