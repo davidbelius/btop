@@ -1697,14 +1697,20 @@ namespace Mem {
 							++cy;
 							return;
 						}
-						const string label = big_disk ? (free_space ? " Free:" : " Used:") + rjust(to_string(percent) + '%', 4)
-						                              : (free_space ? "F" : "U");
-						auto& meters = free_space ? disk_meters_free : disk_meters_used;
-						out += Mv::to(y+1+cy, x+1+cx) + label + ' ' + meters.at(mount)(percent)
-							+ rjust(floating_humanizer(free_space ? disk.free : disk.used, not big_disk), big_disk ? 9 : 5);
 						if (prefer_free) {
 							const double gib = disk.used / 1073741824.0;
-							out += rjust(fmt::format("{:.{}f} GiB used", gib, gib < 1 ? 2 : gib < 100 ? 1 : 0), disk_meter - free_meter);
+							const string amounts = floating_humanizer(disk.free, false)
+								+ fmt::format(" free {:.{}f} GiB used", gib, gib < 1 ? 2 : gib < 100 ? 1 : 0);
+							const int prefix_width = 6; // "  16% "
+							out += Mv::to(y+1+cy, x+1+cx) + rjust(to_string(percent) + '%', prefix_width - 1) + ' '
+								+ disk_meters_free.at(mount)(percent) + rjust(amounts, disks_width - 1 - prefix_width - free_meter);
+						}
+						else {
+							const string label = big_disk ? (free_space ? " Free:" : " Used:") + rjust(to_string(percent) + '%', 4)
+							                              : (free_space ? "F" : "U");
+							auto& meters = free_space ? disk_meters_free : disk_meters_used;
+							out += Mv::to(y+1+cy, x+1+cx) + label + ' ' + meters.at(mount)(percent)
+								+ rjust(floating_humanizer(free_space ? disk.free : disk.used, not big_disk), big_disk ? 9 : 5);
 						}
 						++cy;
 					};
