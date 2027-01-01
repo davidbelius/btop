@@ -59,7 +59,6 @@ namespace FilePanel {
 				report_fd = -1;
 				report.resize(n > 0 ? n : 0);
 				if (report.empty()) report = "Dropbox activity unavailable.";
-				if (auto gap = report.find("\n\n"); gap != string::npos) report.erase(gap, 1);
 			}
 			if (now - started < 3s and not report.empty()) return report;
 			started = now;
@@ -169,6 +168,37 @@ namespace FilePanel {
 			if (consumed) *consumed = original_size - input.size();
 			return out;
 		}
+
+		// Work backwards over sanitized UTF-8, counting terminal cells.
+		std::string_view tail(std::string_view text, int columns) {
+			size_t start = text.size();
+			while (start > 0) {
+				size_t pos = start - 1;
+				while (pos > 0 and (text[pos] & 0xc0) == 0x80) --pos;
+				std::mbstate_t state{};
+				wchar_t ch{};
+				if (std::mbrtowc(&ch, text.data() + pos, start - pos, &state) != start - pos) break;
+				columns -= wcwidth(ch);
+				if (columns < 0) break;
+				start = pos;
+			}
+			return text.substr(start);
+		}
+
+		string compact_path(std::string_view input, int columns) {
+			const string clean = line(input, input.size() * 2);
+			const std::string_view full(clean);
+			if (tail(full, columns) == full) return clean;
+			// Retain as many complete trailing path components as fit.
+			const auto suffix = tail(full, columns - 1);
+			const auto slash = suffix.find('/');
+			if (slash != string::npos and slash + 1 < suffix.size())
+				return "…" + string(suffix.substr(slash));
+			const auto name = full.substr(full.find_last_of('/') + 1);
+			if (not name.empty() and tail(name, columns) == name) return string(name);
+			const auto base = name.empty() ? full : name;
+			return line(base, columns / 2) + "…" + string(tail(base, columns - 1 - columns / 2));
+		}
 	}
 
 	void stop_dropbox() {
@@ -240,7 +270,12 @@ namespace FilePanel {
 		}
 		else text = snapshot(refresh);
 		out += Theme::c("main_fg");
-		for (int i = 0; i < rows and not text.empty(); ++i) {
+		// dropbox-activity separates its status and path list with a blank line.
+		const auto gap = dropbox ? text.find("\n\n") : string::npos;
+		auto paths = gap == string::npos ? std::string_view{} : text.substr(gap + 2);
+		text = text.substr(0, gap);
+		int i = 0;
+		for (; i < rows and not text.empty(); ++i) {
 			const auto end = text.find('\n');
 			size_t consumed = 0;
 			out += Mv::to(top + i + 1, left + 2) + line(text.substr(0, end), width - 4, &consumed);
@@ -248,8 +283,13 @@ namespace FilePanel {
 				text.remove_prefix(consumed);
 				continue;
 			}
+			text.remove_prefix(end == string::npos ? text.size() : end + 1);
+		}
+		for (; i < rows and not paths.empty(); ++i) {
+			const auto end = paths.find('\n');
+			out += Mv::to(top + i + 1, left + 2) + compact_path(paths.substr(0, end), width - 4);
 			if (end == string::npos) break;
-			text.remove_prefix(end + 1);
+			paths.remove_prefix(end + 1);
 		}
 		return out + Fx::reset;
 	}

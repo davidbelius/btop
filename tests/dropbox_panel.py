@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copy2(sys.argv[1], root / "btop")
     config = root / "config/btop/btop.conf"
     config.parent.mkdir(parents=True)
-    original = 'show_dropbox = true\nfile_panel_width = 36\nupdate_ms = 200\nfile_panel_title = "OldPanel"\nfile_panel_path = "/proc/version"\n'
+    original = 'show_dropbox = true\nfile_panel_width = 37\nupdate_ms = 200\nfile_panel_title = "OldPanel"\nfile_panel_path = "/proc/version"\n'
     config.write_text(original)
     activity = root / "dropbox-activity"
     activity.write_text("""#!/bin/sh
@@ -64,6 +64,15 @@ printf 'Syncing 2 files\\n\\nfolder/my file.txt\\nsecond.txt\\n'
             os.close(master)
     assert config.read_text() == original
     assert not list(root.glob("btop-dropbox-*"))
+    activity.write_text("""#!/bin/sh
+echo 'Syncing 5 files'
+echo
+echo 'folder/my file.txt'
+echo 'kod/os_setup/credentials/openwrt-backups/flint2-d4anmoj4.tar.gz'
+echo 'abcdefghijklmnopqrstuvwxyz0123456789.pdf'
+echo 'long-parent-directory-name-here/研究資料/file.txt'
+echo 'last.txt'
+""")
     # Normal btop must honor the persistent setting and leave the file source intact.
     for enabled in (True, False):
         config.write_text(original if enabled else original.replace("show_dropbox = true", "show_dropbox = false"))
@@ -73,7 +82,12 @@ printf 'Syncing 2 files\\n\\nfolder/my file.txt\\nsecond.txt\\n'
             os.close(slave)
             try:
                 if enabled:
-                    assert b"Dropbox" in expect(master, b"folder/my file.txt")
+                    output = expect(master, b"last.txt")
+                    assert b"Dropbox" in output and b"folder/my file.txt" in output
+                    assert "…/flint2-d4anmoj4.tar.gz".encode() in output
+                    assert "abcdefghijklmnop…yz0123456789.pdf".encode() in output
+                    assert "…/研究資料/file.txt".encode() in output
+                    assert b"long-parent-directory" not in output
                 else:
                     assert b"OldPanel" in expect(master, b"Linux version")
                 os.write(master, b"q")
